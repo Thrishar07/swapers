@@ -62,24 +62,37 @@ BEGIN
     END IF;
 END $$;
 
+-- Security-definer helper prevents infinite RLS recursion when checking cycle membership
+CREATE OR REPLACE FUNCTION public.is_cycle_participant(target_cycle_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.barter_cycle_participants p
+        WHERE p.cycle_id = target_cycle_id
+          AND p.user_id = auth.uid()
+    );
+$$;
+
+REVOKE ALL ON FUNCTION public.is_cycle_participant(UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_cycle_participant(UUID) TO authenticated;
+
 -- Row Level Security
 ALTER TABLE public.barter_cycles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.barter_cycle_participants ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Participants view own cycles" ON public.barter_cycles;
 CREATE POLICY "Participants view own cycles"
     ON public.barter_cycles FOR SELECT
-    USING (
-        EXISTS (
-            SELECT 1 FROM public.barter_cycle_participants p
-            WHERE p.cycle_id = id AND p.user_id = auth.uid()
-        )
-    );
+    TO authenticated
+    USING (public.is_cycle_participant(id));
 
+DROP POLICY IF EXISTS "Participants view cycle roster" ON public.barter_cycle_participants;
 CREATE POLICY "Participants view cycle roster"
     ON public.barter_cycle_participants FOR SELECT
-    USING (
-        EXISTS (
-            SELECT 1 FROM public.barter_cycle_participants p
-            WHERE p.cycle_id = barter_cycle_participants.cycle_id AND p.user_id = auth.uid()
-        )
-    );
+    TO authenticated
+    USING (public.is_cycle_participant(cycle_id));

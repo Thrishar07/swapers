@@ -1,0 +1,24 @@
+# Local Python virtual environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+
+# Local SQLite development databases
+*.db
+*.sqlite3
+
+# Secrets & local environment files (preserve .env.example)
+.env
+.env.*
+!.env.example
+
+# Tests, VCS & OS metadata
+tests/
+.git/
+*.log
+.DS_Store
+Thumbs.db
