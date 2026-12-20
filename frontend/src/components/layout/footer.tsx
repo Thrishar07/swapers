@@ -39,7 +39,12 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/#multi-person" className="hover:text-primary transition-colors">
+                <Link href="/dashboard/matches" className="hover:text-primary transition-colors">
+                  Direct matches
+                </Link>
+              </li>
+              <li>
+                <Link href="/dashboard/cycles" className="hover:text-primary transition-colors">
                   Multi-person cycles
                 </Link>
               </li>

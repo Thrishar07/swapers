@@ -2,96 +2,77 @@
 
 > *"Your unused things. Someone else's next favorite thing."*
 
-Swapers is a community-based barter marketplace where people exchange unused belongings **without spending money**—supporting both **1-to-1 direct swaps** and **graph-based multi-person barter cycles** (`A → B → C → A`).
+Swapers is a full-stack, community-based barter marketplace where users exchange unused belongings **without spending money** — featuring **direct 1-to-1 mutual matching**, **NetworkX graph-based multi-person barter cycles (`A → B → C → A`)**, an **AI listing & valuation assistant**, **real-time chat**, **trust & safety moderation**, and an **RBAC-protected admin dashboard**.
 
 ---
 
-## Development Status
+## Architecture Overview
 
-- [x] **Architecture & System Plan** (Approved)
-- [x] **Phase 1 — Foundation & Core Marketplace**
-- [x] **Phase 2 — Direct Barter Matching & Trade Workflow** (Current)
-- [ ] **Phase 3 — Multi-Person Barter Cycles (NetworkX)**
-- [ ] **Phase 4 — AI Integration (Vision, Drafts, Embeddings, Valuation)**
-- [ ] **Phase 5 — Real-Time Chat, Trust & Safety, Admin Dashboard**
-- [ ] **Phase 6 — E2E Testing, Optimization & Deployment**
-
----
-
-## Monorepo Structure
-
-```text
-swapers/
-├── frontend/     # Next.js (App Router, TypeScript, Tailwind CSS, Lucide)
-├── backend/      # FastAPI (Python 3.12, SQLAlchemy 2.0, Pydantic v2, pytest)
-└── supabase/     # PostgreSQL schema migrations & RLS policies
+```mermaid
+flowchart TD
+    User["User (Web / Tablet / Mobile)"] --> NextJS["Next.js 16 Frontend (App Router, TypeScript, Tailwind CSS v4)"]
+    NextJS -- "Auth & Session" --> Auth["Supabase Auth (JWT HS256 / JWKS)"]
+    NextJS -- "Direct Image Uploads" --> Storage["Supabase Storage (RLS-scoped)"]
+    NextJS -- "Realtime Chat & Alerts" --> Realtime["Supabase Realtime"]
+    NextJS -- "REST API (/api/v1)" --> FastAPI["FastAPI Backend (Python 3.12, SQLAlchemy 2.0, Pydantic v2)"]
+    FastAPI --> Matching["Matching Engine (TF-IDF + Haversine + Geometric Mean + NetworkX Cycles)"]
+    FastAPI --> AI["AI Service Adapter (Gemini REST API + Smart Offline Fallback)"]
+    FastAPI --> DB[("PostgreSQL (Supabase) / SQLite Local Dev")]
+    AI --> Gemini["Google Gemini API (optional)"]
 ```
 
+## Database ER Summary
+
+Migrations live in `supabase/migrations/` and should be applied in order:
+1. `001_phase1_init.sql` — `profiles`, `listings`, `listing_images`, `wanted_preferences`, `saved_listings`, full-text search trigger, Storage buckets & RLS.
+2. `002_phase2_matching_trades.sql` — `direct_matches`, `trades`, `trade_items`, `trade_offers`, `notifications`, `listings.reserved_by_trade_id` FK & RLS.
+3. `003_phase3_cycles.sql` — `barter_cycles`, `barter_cycle_participants`, `trades.cycle_id` FK & RLS.
+4. `004_phase4_ai.sql` — `ai_valuation`, portable `embedding_json`, optional `pgvector` HNSW SQL instructions.
+5. `005_phase5_comms_trust_admin.sql` — `conversations`, `conversation_participants`, `messages`, `reviews`, `user_blocks`, `reports`, Realtime publication & RLS.
+
 ---
 
-## Quick Start (Phase 1)
+## All Implemented Features (Phases 1–6)
 
-### 1. Set up Supabase (Database, Auth & Storage)
-1. Create a free project at [supabase.com](https://supabase.com).
-2. Open **SQL Editor** → paste and run `supabase/migrations/001_phase1_init.sql`.
-   - Creates `profiles`, `listings`, `listing_images`, `wanted_preferences`, and `saved_listings`
-   - Adds full-text search trigger (`search_tsv`), auto-profile creation trigger on signup, RLS policies, and `listing-images` / `avatars` Storage buckets
-3. Copy from **Project Settings → API & Database**:
-   - Project URL
-   - `anon` public key
-   - JWT Secret (or JWKS URL for newer ES256 projects)
-   - PostgreSQL connection URI (Pooler URI recommended)
+- **Core Marketplace (Phase 1):** Supabase Auth (register, login, email verification callback, password reset), profiles with RBAC self-promotion protection, listing CRUD with direct Storage multi-photo uploads, wanted-item preferences, live search/category/condition/city/value filters, bookmarks, and public profile pages.
+- **Direct Barter Matching & Trades (Phase 2):** Pure-Python TF-IDF cosine + lexical similarity, Haversine distance decay, **geometric-mean mutual scoring** (rejects one-sided swaps), human-readable explanations, multi-item proposals, turn-enforced counter-offers, **atomic deadlock-free item reservation** (`SELECT ... FOR UPDATE` on Postgres + conditional atomic `UPDATE`), auto-cancel of competing trades, cancel-release, and two-party handoff completion.
+- **Multi-Person Barter Cycles (Phase 3):** NetworkX `DiGraph` engine detecting **3–5 participant cycles**, top-K sparse edge pruning, minimum similarity edge guard, blocked-user exclusion, **canonical rotation + SHA-256 hash deduplication**, multi-factor cycle ranking, unanimous-approval-only confirmation, 72h expiry handling, atomic reservation, group chat launch, and custom interactive **SVG circular graph visualization** (`/dashboard/cycles`, `/dashboard/cycles/[id]`).
+- **AI-Powered Features (Phase 4):** Swappable `AIProvider` adapter (Google Gemini REST API + deterministic offline `FallbackProvider` with concept-expanded semantic similarity), rough-text → structured listing draft, image identification fallback, indicative value ranges with uncertainty disclaimers, and semantic recommendations wired into **both** direct and multi-person matching.
+- **Communication, Trust & Admin (Phase 5):** 1:1, trade, and cycle group chats (`/dashboard/messages`) with Supabase Realtime + polling fallback, notifications bell & center (`/dashboard/notifications`), post-swap ratings & reviews with automatic reputation averaging, report user/listing, block user, optional phone metadata, and RBAC-protected Admin dashboard (`/admin`) with stats, category analytics, moderation queue, and user suspension.
+- **Hardening, Tests & Deploy Configs (Phase 6):** 23 automated unit, integration, concurrency, and RBAC security tests; Next.js production build verified across all 20 routes; `backend/Dockerfile`, `render.yaml`, `frontend/vercel.json` (with security headers), and complete deployment guide in [docs/DEMO_AND_DEPLOYMENT.md](docs/DEMO_AND_DEPLOYMENT.md).
 
-### 2. Run the FastAPI Backend
+---
+
+## Local Setup & Run Commands
+
+### 1. Backend (FastAPI)
 ```bash
-cd swapers/backend
+cd backend
 python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env             # Fill in DATABASE_URL, SUPABASE_URL, and JWT secret/JWKS
+cp .env.example .env             # Optional: set Supabase Postgres URI & GEMINI_API_KEY
+python scripts/seed_demo.py      # Seeds 4 demo users & 5 showcase items into local SQLite DB
 uvicorn app.main:app --reload --port 8000
 ```
-- Interactive API docs: `http://localhost:8000/docs`
-- Health check: `http://localhost:8000/api/v1/health`
+- Interactive OpenAPI docs: `http://localhost:8000/docs`
+- Run full test suite: `.venv/bin/pytest -v` (**23/23 passing**)
 
-**Run local SQLite demo without Supabase (quick preview):**
-In `backend/.env`, set `DATABASE_URL=sqlite:///./swapers_dev.db`, then:
+### 2. Frontend (Next.js)
 ```bash
-python scripts/seed_demo.py
-uvicorn app.main:app --reload --port 8000
-```
-
-**Run backend API tests:**
-```bash
-cd swapers/backend
-.venv/bin/pytest -v
-```
-
-### 3. Run the Next.js Frontend
-```bash
-cd swapers/frontend
+cd frontend
 npm install
-cp .env.example .env.local       # Fill in NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, NEXT_PUBLIC_API_URL
+cp .env.example .env.local       # Set NEXT_PUBLIC_SUPABASE_URL & NEXT_PUBLIC_SUPABASE_ANON_KEY
 npm run dev
 ```
-Open `http://localhost:3000`.
+Open `http://localhost:3000`. Note: Next.js automatically proxies `/api/v1/*` to `http://127.0.0.1:8000/api/v1/*` in local dev to eliminate CORS preflights.
 
 ---
 
-## Phase 1 Implemented Features
+## Resume-Ready Project Description
 
-- **Database Schema & Security:** Full PostgreSQL migration with constraints, trigram & full-text indexes, RLS policies, and user-scoped Supabase Storage rules.
-- **Authentication:** Signup (with email verification callback), sign in, sign out, password reset, and Next.js protected route middleware. Backend verifies Supabase JWTs (`HS256` + `JWKS`).
-- **Profiles:** Private settings editing (name, bio, city, avatar upload, contact preference) with strict schema blocking `role` / `reputation_score` self-promotion, plus public profile pages.
-- **Listings & Discovery:** Create/edit/archive listings, multiple photo uploads directly to Supabase Storage, multiple wanted-item preferences, live marketplace search/filters (category, condition, city, max value, sort), pagination, item details gallery, and bookmarks.
-- **Automated Tests:** Integration suite verifying health, JWT auth rejection, suspended account blocking, RBAC self-promotion prevention, listing CRUD, filters, IDOR protection, bookmarks, and Pydantic validation.
-
-## Phase 2 Implemented Features
-
-- **Database Migration:** `supabase/migrations/002_phase2_matching_trades.sql` adds `direct_matches`, `trades`, `trade_items`, `trade_offers`, `notifications`, RLS policies, and wires the `listings.reserved_by_trade_id` FK.
-- **Direct Barter Matching Engine (`backend/app/matching/`):** Modular pure-Python TF-IDF cosine + lexical coverage similarity, Haversine distance scoring (with city fallback), category/condition/value weights, **geometric-mean mutual score** (penalizes one-sided matches), and human-readable explanations.
-- **Trade Workflow & Concurrency Safety:** Propose swap, counter-offers with turn enforcement, atomic accept & reservation (sorted `SELECT ... FOR UPDATE` on PostgreSQL + conditional `UPDATE ... WHERE status='available' AND reserved_by_trade_id IS NULL`), auto-cancellation of competing trades, reject, withdraw, cancel with reservation release, and two-party handoff completion.
-- **Notifications:** In-app alerts for new high-scoring matches (deduplicated) and trade events, wired into the navbar bell dropdown.
-- **Frontend Pages:** `/dashboard/matches`, `/dashboard/trades`, `/dashboard/trades/[id]`, live `Propose a swap` modal on item detail pages, and live counts on `/dashboard`.
-- **Automated Tests:** 15 passing tests covering unit matching math, full trade lifecycle integration, and multi-threaded concurrent reservation safety (`backend/.venv/bin/pytest -v`).
-
+> **Swapers — AI-Powered Barter Marketplace** | *Next.js, TypeScript, Tailwind CSS, FastAPI, Python, NetworkX, PostgreSQL, Supabase, Gemini API*
+> - Architected a cash-free full-stack barter marketplace supporting both 1-to-1 mutual swaps and **graph-based 3–5 participant barter cycles** (`A → B → C → A`) using **NetworkX** directed graphs, top-K edge pruning, canonical SHA-256 cycle deduplication, and multi-factor fairness ranking.
+> - Engineered a concurrency-safe trade & reservation engine combining **deadlock-free sorted row locking (`SELECT ... FOR UPDATE`)** and conditional atomic updates inside transactions, automatically cancelling competing proposals and preventing double-booking (verified with multi-threaded concurrency tests).
+> - Integrated a provider-agnostic **AI assistant** (Gemini API with offline heuristic & concept-expansion fallback) for listing drafting, photo identification, indicative valuation ranges, and semantic similarity wired into both direct and multi-person matching.
+> - Built real-time 1:1, trade, and group cycle messaging, ratings/reviews, blocking/reporting, notification center, JWT (`HS256`/`JWKS`) auth, RLS-scoped Supabase Storage, and an **RBAC-protected admin moderation dashboard**.

@@ -94,6 +94,41 @@ export function Navbar() {
                 >
                   Trades
                 </Link>
+                <Link
+                  href="/dashboard/cycles"
+                  className={cn(
+                    "rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                    pathname.startsWith("/dashboard/cycles")
+                      ? "bg-sage-soft text-primary"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  )}
+                >
+                  Cycles
+                </Link>
+                <Link
+                  href="/dashboard/messages"
+                  className={cn(
+                    "rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                    pathname.startsWith("/dashboard/messages")
+                      ? "bg-sage-soft text-primary"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  )}
+                >
+                  Messages
+                </Link>
+                {profile && ["admin", "moderator"].includes(profile.role) && (
+                  <Link
+                    href="/admin"
+                    className={cn(
+                      "rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                      pathname.startsWith("/admin")
+                        ? "bg-accent-soft text-accent-foreground"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    )}
+                  >
+                    Admin
+                  </Link>
+                )}
               </>
             )}
           </nav>

@@ -43,6 +43,27 @@ export interface WantedPreference {
   created_at?: string;
 }
 
+export interface AIValuation {
+  min_value: number | null;
+  max_value: number | null;
+  currency: string;
+  confidence: "low" | "medium" | "high";
+  disclaimer: string;
+  reasoning: string;
+  provider: string;
+}
+
+export interface AIListingDraft {
+  title: string;
+  category: CategoryValue;
+  condition_hint: ConditionValue;
+  description: string;
+  tags: string[];
+  suggested_wants: string[];
+  provider: string;
+  note: string;
+}
+
 export interface Listing {
   id: string;
   owner_id: string;
@@ -58,6 +79,7 @@ export interface Listing {
   longitude: number | null;
   search_radius_km: number;
   tags: string[];
+  ai_valuation?: AIValuation | null;
   images: ListingImage[];
   wanted_preferences: WantedPreference[];
   owner: ProfilePublic | null;
@@ -168,6 +190,47 @@ export interface Trade {
   updated_at: string;
 }
 
+export interface CycleParticipant {
+  id: string;
+  user_id: string;
+  offered_listing_id: string;
+  receives_listing_id: string;
+  hop_order: number;
+  edge_score: number;
+  edge_reason: string;
+  decision: "pending" | "accepted" | "rejected";
+  handoff_confirmed: boolean;
+  responded_at: string | null;
+  user: ProfilePublic | null;
+  offered_listing: Listing | null;
+  receives_listing: Listing | null;
+}
+
+export interface BarterCycle {
+  id: string;
+  canonical_hash: string;
+  cycle_length: number;
+  overall_score: number;
+  min_edge_score: number;
+  avg_edge_score: number;
+  value_fairness_score: number;
+  geo_score: number;
+  max_distance_km: number | null;
+  status: "suggested" | "pending_approvals" | "confirmed" | "completed" | "cancelled" | "expired";
+  explanation: { summary?: string; reasons?: string[] };
+  expires_at: string | null;
+  participants: CycleParticipant[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CycleDiscoverResponse {
+  cycles_found: number;
+  new_cycles_saved: number;
+  expired_updated: number;
+  items: BarterCycle[];
+}
+
 export interface AppNotification {
   id: string;
   user_id: string;
@@ -186,4 +249,46 @@ export interface NotificationListResponse {
   unread_count: number;
   limit: number;
   offset: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  sender: ProfilePublic | null;
+  body: string;
+  created_at: string;
+}
+
+export interface Conversation {
+  id: string;
+  conversation_type: "direct" | "trade" | "cycle";
+  trade_id: string | null;
+  cycle_id: string | null;
+  title: string;
+  participants: ProfilePublic[];
+  last_message: ChatMessage | null;
+  updated_at: string;
+}
+
+export interface Review {
+  id: string;
+  trade_id: string;
+  reviewer_id: string;
+  reviewee_id: string;
+  reviewer: ProfilePublic | null;
+  rating: number;
+  comment: string;
+}
+
+export interface AdminStats {
+  total_users: number;
+  suspended_users: number;
+  active_listings: number;
+  reserved_listings: number;
+  completed_trades: number;
+  pending_trades: number;
+  active_cycles: number;
+  open_reports: number;
+  listings_by_category: Record<string, number>;
 }

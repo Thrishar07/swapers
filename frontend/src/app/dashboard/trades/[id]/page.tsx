@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
@@ -10,14 +10,16 @@ import {
   CheckCircle2,
   Clock,
   MapPin,
+  MessageSquare,
   Package,
   ShieldCheck,
+  Star,
   XCircle,
 } from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api";
 import { CONDITION_LABELS } from "@/lib/constants";
 import { formatApproxValue, formatRelativeDate } from "@/lib/utils";
-import type { Listing, Trade } from "@/types";
+import type { Conversation, Listing, Trade } from "@/types";
 import { useAuth } from "@/components/providers/auth-provider";
 import { ProposeSwapModal } from "@/components/trades/propose-swap-modal";
 import { Button } from "@/components/ui/button";
@@ -43,6 +45,7 @@ function stepState(current: string, stepKey: string): "done" | "active" | "upcom
 
 export default function TradeDetailPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const { user, session, loading: authLoading } = useAuth();
 
   const [trade, setTrade] = useState<Trade | null>(null);
@@ -52,6 +55,9 @@ export default function TradeDetailPage() {
   const [success, setSuccess] = useState<string | null>(null);
   const [counterOpen, setCounterOpen] = useState(false);
   const [meetupInput, setMeetupInput] = useState("");
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [reviewSubmitted, setReviewSubmitted] = useState(false);
 
   const loadTrade = useCallback(async () => {
     if (!session?.access_token) return;
@@ -183,9 +189,31 @@ export default function TradeDetailPage() {
               Swap with {partner?.display_name || "Community member"}
             </h1>
           </div>
-          <span className="text-xs text-muted-foreground">
-            Updated {formatRelativeDate(trade.updated_at)}
-          </span>
+          <div className="flex items-center gap-3">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={async () => {
+                if (!session?.access_token) return;
+                try {
+                  const conv = await apiFetch<Conversation>("/conversations", {
+                    method: "POST",
+                    requireAuth: true,
+                    accessToken: session.access_token,
+                    body: JSON.stringify({ conversation_type: "trade", trade_id: trade.id }),
+                  });
+                  router.push(`/dashboard/messages?c=${conv.id}`);
+                } catch (err) {
+                  setError(err instanceof ApiError ? err.message : "Could not open trade chat.");
+                }
+              }}
+            >
+              <MessageSquare className="h-4 w-4" /> Chat
+            </Button>
+            <span className="text-xs text-muted-foreground">
+              Updated {formatRelativeDate(trade.updated_at)}
+            </span>
+          </div>
         </div>
 
         {trade.status === "cancelled" || trade.status === "expired" ? (
@@ -442,6 +470,76 @@ export default function TradeDetailPage() {
               confirming the handoff.
             </span>
           </div>
+        </Card>
+      )}
+
+      {/* Post-completion rating & review */}
+      {trade.status === "completed" && partner && (
+        <Card className="p-6 space-y-4 border-primary/25 bg-sage-soft/35">
+          <div className="space-y-1">
+            <h2 className="font-heading text-lg font-bold text-foreground">
+              Rate your swap with {partner.display_name}
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Reviews help build trust across the Swapers community.
+            </p>
+          </div>
+          {reviewSubmitted ? (
+            <p className="text-sm font-medium text-primary">
+              Thanks! Your review has been published and added to {partner.display_name}&apos;s reputation score.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-center gap-1.5">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setReviewRating(n)}
+                    aria-label={`${n} stars`}
+                    className="cursor-pointer p-1"
+                  >
+                    <Star
+                      className={`h-6 w-6 ${
+                        n <= reviewRating ? "fill-accent text-accent" : "text-muted-foreground/40"
+                      }`}
+                    />
+                  </button>
+                ))}
+              </div>
+              <Input
+                value={reviewComment}
+                onChange={(e) => setReviewComment(e.target.value)}
+                placeholder="Share a quick note on item condition and meetup punctuality..."
+                maxLength={800}
+                className="bg-card"
+              />
+              <Button
+                size="sm"
+                onClick={async () => {
+                  if (!session?.access_token) return;
+                  try {
+                    await apiFetch("/reviews", {
+                      method: "POST",
+                      requireAuth: true,
+                      accessToken: session.access_token,
+                      body: JSON.stringify({
+                        trade_id: trade.id,
+                        reviewee_id: partner.id,
+                        rating: reviewRating,
+                        comment: reviewComment.trim(),
+                      }),
+                    });
+                    setReviewSubmitted(true);
+                  } catch (err) {
+                    setError(err instanceof ApiError ? err.message : "Could not submit review.");
+                  }
+                }}
+              >
+                Submit review
+              </Button>
+            </div>
+          )}
         </Card>
       )}
 

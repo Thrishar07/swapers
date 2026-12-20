@@ -2,15 +2,15 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ImagePlus, Plus, Trash2, UploadCloud, X } from "lucide-react";
+import { AlertCircle, ImagePlus, Plus, Sparkles, Trash2, UploadCloud, X } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { apiFetch, ApiError } from "@/lib/api";
 import { createClient } from "@/lib/supabase/client";
 import { CATEGORIES, CONDITIONS, type CategoryValue, type ConditionValue } from "@/lib/constants";
-import type { Listing, WantedPreference } from "@/types";
+import type { AIListingDraft, AIValuation, Listing, WantedPreference } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/form-controls";
-import { Card } from "@/components/ui/surface";
+import { Badge, Card } from "@/components/ui/surface";
 
 interface UploadedPhoto {
   storage_path: string;
@@ -65,6 +65,77 @@ export function ListingForm({ mode, initialListing }: ListingFormProps) {
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [roughNote, setRoughNote] = useState("");
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiNote, setAiNote] = useState<string | null>(null);
+  const [valuation, setValuation] = useState<AIValuation | null>(initialListing?.ai_valuation ?? null);
+
+  const handleAiDraft = async () => {
+    if (roughNote.trim().length < 5) {
+      setError("Write a short description (at least 5 characters) for the AI assistant.");
+      return;
+    }
+    setAiBusy(true);
+    setError(null);
+    setAiNote(null);
+    try {
+      const draft = await apiFetch<AIListingDraft>("/ai/draft-listing", {
+        method: "POST",
+        requireAuth: true,
+        accessToken: session?.access_token,
+        body: JSON.stringify({ rough_text: roughNote.trim() }),
+      });
+      setTitle(draft.title);
+      setCategory(draft.category);
+      setCondition(draft.condition_hint);
+      setDescription(draft.description);
+      setTagsInput(draft.tags.join(", "));
+      if (draft.suggested_wants.length > 0) {
+        setWants(
+          draft.suggested_wants.slice(0, 3).map((w) => ({
+            desired_title: w,
+            desired_category: null,
+            desired_description: "",
+            min_condition: null,
+          }))
+        );
+      }
+      setAiNote(draft.note || `Draft generated via ${draft.provider}. Review before publishing.`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "AI draft failed.");
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  const handleAiEstimateValue = async () => {
+    if (title.trim().length < 3) {
+      setError("Enter an item name first so AI can suggest an indicative range.");
+      return;
+    }
+    setAiBusy(true);
+    setError(null);
+    try {
+      const est = await apiFetch<AIValuation>("/ai/estimate-value", {
+        method: "POST",
+        requireAuth: true,
+        accessToken: session?.access_token,
+        body: JSON.stringify({
+          title: title.trim(),
+          category,
+          condition,
+          description: description.trim(),
+          currency: "INR",
+          listing_id: initialListing?.id ?? null,
+        }),
+      });
+      setValuation(est);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not estimate indicative value.");
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
@@ -245,6 +316,45 @@ export function ListingForm({ mode, initialListing }: ListingFormProps) {
           <span>{error}</span>
         </div>
       )}
+
+      {/* AI Listing Assistant */}
+      <Card className="p-5 border-primary/25 bg-sage-soft/45 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4.5 w-4.5 text-primary" />
+            <h2 className="font-heading text-sm font-bold text-foreground">AI Listing Assistant</h2>
+          </div>
+          <Badge variant="sage">Optional · Review before saving</Badge>
+        </div>
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          <Input
+            value={roughNote}
+            onChange={(e) => setRoughNote(e.target.value)}
+            placeholder="e.g., barely used casio guitar amp works great"
+            className="bg-card"
+          />
+          <Button type="button" variant="default" size="sm" onClick={handleAiDraft} disabled={aiBusy}>
+            <Sparkles className="h-3.5 w-3.5" />
+            {aiBusy ? "Drafting..." : "Draft listing"}
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={handleAiEstimateValue} disabled={aiBusy} className="bg-card">
+            Estimate value
+          </Button>
+        </div>
+        {aiNote && <p className="text-xs text-primary">{aiNote}</p>}
+        {valuation && (
+          <div className="rounded-xl border border-border bg-card p-3 space-y-1 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className="text-foreground">
+                Indicative range: ₹{valuation.min_value?.toLocaleString("en-IN")} – ₹{valuation.max_value?.toLocaleString("en-IN")}
+              </strong>
+              <Badge variant="outline">Confidence: {valuation.confidence}</Badge>
+            </div>
+            <p className="text-muted-foreground">{valuation.reasoning}</p>
+            <p className="text-[11px] text-accent-foreground">{valuation.disclaimer}</p>
+          </div>
+        )}
+      </Card>
 
       {/* Photos */}
       <Card className="p-6 space-y-4">

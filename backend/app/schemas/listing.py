@@ -109,6 +109,7 @@ class ListingOut(BaseModel):
     longitude: float | None
     search_radius_km: int
     tags: list[str]
+    ai_valuation: dict | None = None
     images: list[ListingImageOut] = Field(default_factory=list)
     wanted_preferences: list[WantedPreferenceOut] = Field(default_factory=list)
     owner: ProfilePublic | None = None

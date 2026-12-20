@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy import desc, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.ai.service import build_semantic_fn
 from app.matching.direct_matcher import (
     ListingCandidate,
     WantCandidate,
@@ -13,6 +14,7 @@ from app.models.listing import Listing
 from app.models.match import DirectMatch
 from app.models.notification import Notification
 from app.models.profile import Profile
+from app.models.trust import UserBlock
 from app.schemas.listing import ListingOut
 from app.schemas.match import DirectMatchOut
 from app.services.notification_service import create_notification
@@ -107,8 +109,18 @@ def recompute_direct_matches(db: Session, user: Profile, *, notify_threshold: fl
     if not my_listing_ids:
         return [], 0
 
-    candidates = [_to_candidate(item) for item in available_listings]
-    matches = find_direct_matches_for_owner(user.id, candidates)
+    blocked_rows = db.execute(
+        select(UserBlock.blocker_id, UserBlock.blocked_id).where(
+            (UserBlock.blocker_id == user.id) | (UserBlock.blocked_id == user.id)
+        )
+    ).all()
+    blocked_ids = {r[1] if r[0] == user.id else r[0] for r in blocked_rows}
+    candidates = [
+        _to_candidate(item) for item in available_listings if item.owner_id not in blocked_ids
+    ]
+    matches = find_direct_matches_for_owner(
+        user.id, candidates, semantic_fn=build_semantic_fn()
+    )
 
     existing_rows = list(
         db.scalars(

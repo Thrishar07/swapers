@@ -87,7 +87,16 @@ export default function DashboardPage() {
             Manage your listings, direct matches, trade negotiations, and bookmarks.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/dashboard/cycles">
+            <Button variant="outline" size="sm">Cycles</Button>
+          </Link>
+          <Link href="/dashboard/messages">
+            <Button variant="outline" size="sm">Messages</Button>
+          </Link>
+          <Link href="/dashboard/notifications">
+            <Button variant="outline" size="sm">Alerts</Button>
+          </Link>
           <Link href="/dashboard/settings">
             <Button variant="outline" size="sm">
               <Settings className="h-4 w-4" /> Edit profile

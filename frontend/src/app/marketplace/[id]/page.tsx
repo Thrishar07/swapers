@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   Bookmark,
+  Flag,
   MapPin,
   Package,
   Pencil,
@@ -303,6 +304,35 @@ export default function ListingDetailPage() {
                     />
                     {listing.is_saved ? "Saved to bookmarks" : "Save item"}
                   </Button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!user || !session?.access_token) {
+                        router.push(`/login?next=/marketplace/${listing.id}`);
+                        return;
+                      }
+                      const reason = window.prompt("Why are you reporting this listing?");
+                      if (!reason || reason.trim().length < 3) return;
+                      try {
+                        await apiFetch("/reports", {
+                          method: "POST",
+                          requireAuth: true,
+                          accessToken: session.access_token,
+                          body: JSON.stringify({
+                            target_type: "listing",
+                            target_id: listing.id,
+                            reason: reason.trim(),
+                          }),
+                        });
+                        window.alert("Report submitted for moderation review.");
+                      } catch (err) {
+                        setError(err instanceof ApiError ? err.message : "Could not submit report.");
+                      }
+                    }}
+                    className="inline-flex w-full items-center justify-center gap-1.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-destructive transition-colors cursor-pointer"
+                  >
+                    <Flag className="h-3.5 w-3.5" /> Report suspicious listing
+                  </button>
                 </>
               )}
             </div>

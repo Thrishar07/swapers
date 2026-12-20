@@ -32,6 +32,7 @@ class Profile(Base):
     reputation_score: Mapped[float] = mapped_column(Numeric(3, 2), default=0.0, nullable=False)
     completed_trades_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     phone_verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    phone_number: Mapped[str | None] = mapped_column(String(30), nullable=True)
     is_suspended: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(

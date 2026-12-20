@@ -126,6 +126,8 @@ def score_direction(
     offered: ListingCandidate,
     receiver: ListingCandidate,
     corpus: TfidfCorpus,
+    *,
+    semantic_fn=None,
 ) -> DirectedScore:
     """Score how strongly `offered` satisfies what `receiver`'s owner wants."""
     geo_s, dist_km, geo_reason = geo_compatibility(
@@ -169,9 +171,24 @@ def score_direction(
     best: DirectedScore | None = None
 
     for want in receiver.wants:
-        sim_s = corpus.similarity(
+        lexical_sim = corpus.similarity(
             offered.title, offered_body, want.desired_title, want.desired_description
         )
+        sim_mode = "text"
+        if semantic_fn is not None:
+            sem_sim = semantic_fn(
+                f"{offered.title}. {offered_body}",
+                f"{want.desired_title}. {want.desired_description}",
+            )
+            if sem_sim is not None:
+                # Blend lexical precision with semantic recall
+                sim_s = round(min(1.0, max(0.0, 0.40 * lexical_sim + 0.60 * sem_sim)), 4)
+                sim_mode = "semantic"
+            else:
+                sim_s = lexical_sim
+        else:
+            sim_s = lexical_sim
+
         cat_s, cat_reason = _category_score(offered.category, want.desired_category)
         cond_s, cond_reason = _condition_score(offered.condition, want.min_condition)
 
@@ -192,7 +209,7 @@ def score_direction(
             distance_km=dist_km,
             matched_want_title=want.desired_title,
             reasons=[
-                f"'{offered.title}' matches want '{want.desired_title}' ({round(sim_s * 100)}% text match)",
+                f"'{offered.title}' matches want '{want.desired_title}' ({round(sim_s * 100)}% {sim_mode} match)",
                 cat_reason,
                 cond_reason,
                 geo_reason,
@@ -213,6 +230,7 @@ def compute_mutual_match(
     *,
     min_direction_score: float = 0.42,
     min_mutual_score: float = 0.50,
+    semantic_fn=None,
 ) -> MutualMatchResult | None:
     """
     Evaluate a 2-person mutual barter between `source` and `target`.
@@ -221,8 +239,8 @@ def compute_mutual_match(
     if source.id == target.id or source.owner_id == target.owner_id:
         return None
 
-    forward = score_direction(source, target, corpus)
-    reverse = score_direction(target, source, corpus)
+    forward = score_direction(source, target, corpus, semantic_fn=semantic_fn)
+    reverse = score_direction(target, source, corpus, semantic_fn=semantic_fn)
 
     if forward.score < min_direction_score or reverse.score < min_direction_score:
         return None
@@ -284,6 +302,7 @@ def find_direct_matches_for_owner(
     min_direction_score: float = 0.42,
     min_mutual_score: float = 0.50,
     limit: int = 30,
+    semantic_fn=None,
 ) -> list[MutualMatchResult]:
     corpus = build_corpus(all_listings)
     mine = [item for item in all_listings if item.owner_id == owner_id]
@@ -298,6 +317,7 @@ def find_direct_matches_for_owner(
                 corpus,
                 min_direction_score=min_direction_score,
                 min_mutual_score=min_mutual_score,
+                semantic_fn=semantic_fn,
             )
             if res is not None:
                 results.append(res)
