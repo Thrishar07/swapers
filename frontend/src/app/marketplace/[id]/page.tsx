@@ -19,6 +19,7 @@ import { CATEGORY_LABELS, CONDITION_LABELS } from "@/lib/constants";
 import { formatApproxValue, formatRelativeDate } from "@/lib/utils";
 import type { Listing } from "@/types";
 import { useAuth } from "@/components/providers/auth-provider";
+import { ProposeSwapModal } from "@/components/trades/propose-swap-modal";
 import { Button } from "@/components/ui/button";
 import { Badge, Card, Skeleton } from "@/components/ui/surface";
 
@@ -32,6 +33,7 @@ export default function ListingDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [swapModalOpen, setSwapModalOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -282,11 +284,18 @@ export default function ListingDetailPage() {
                   <Button
                     className="w-full"
                     size="lg"
-                    disabled
-                    title="Direct trade requests launch in Phase 2"
+                    disabled={listing.status !== "available"}
+                    onClick={() => {
+                      if (!user) {
+                        router.push(`/login?next=/marketplace/${listing.id}`);
+                        return;
+                      }
+                      setSwapModalOpen(true);
+                    }}
+                    id="propose-swap-btn"
                   >
                     <ArrowLeftRight className="h-4 w-4" />
-                    Propose a swap (Phase 2)
+                    {listing.status === "available" ? "Propose a swap" : `Item ${listing.status}`}
                   </Button>
                   <Button variant="outline" className="w-full" onClick={handleToggleSave}>
                     <Bookmark
@@ -337,6 +346,14 @@ export default function ListingDetailPage() {
           </div>
         </div>
       </div>
+
+      {swapModalOpen && (
+        <ProposeSwapModal
+          open={swapModalOpen}
+          onClose={() => setSwapModalOpen(false)}
+          targetListing={listing}
+        />
+      )}
     </div>
   );
 }

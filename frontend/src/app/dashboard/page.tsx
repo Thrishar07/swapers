@@ -2,9 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Bookmark, Package, Plus, Repeat2, Settings, Sparkles } from "lucide-react";
+import { ArrowLeftRight, Bookmark, Package, Plus, Repeat2, Settings } from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api";
-import type { Listing } from "@/types";
+import type { DirectMatch, Listing, Trade } from "@/types";
 import { useAuth } from "@/components/providers/auth-provider";
 import { ItemCard } from "@/components/marketplace/item-card";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,8 @@ export default function DashboardPage() {
   const { user, session, profile, loading: authLoading } = useAuth();
   const [myListings, setMyListings] = useState<Listing[]>([]);
   const [savedCount, setSavedCount] = useState(0);
+  const [matchCount, setMatchCount] = useState(0);
+  const [activeTradesCount, setActiveTradesCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,11 +30,17 @@ export default function DashboardPage() {
     Promise.all([
       apiFetch<Listing[]>("/listings/me", { requireAuth: true, accessToken: session.access_token }),
       apiFetch<Listing[]>("/saved", { requireAuth: true, accessToken: session.access_token }),
+      apiFetch<DirectMatch[]>("/matches/direct", { requireAuth: true, accessToken: session.access_token }),
+      apiFetch<Trade[]>("/trades", { requireAuth: true, accessToken: session.access_token }),
     ])
-      .then(([mine, saved]) => {
+      .then(([mine, saved, matches, trades]) => {
         if (!active) return;
         setMyListings(mine);
         setSavedCount(saved.length);
+        setMatchCount(matches.length);
+        setActiveTradesCount(
+          trades.filter((t) => ["pending", "negotiating", "confirmed"].includes(t.status)).length
+        );
       })
       .catch((err) => {
         if (!active) return;
@@ -52,7 +60,7 @@ export default function DashboardPage() {
       <div className="mx-auto max-w-lg px-4 py-20 text-center space-y-4">
         <h1 className="font-heading text-2xl font-bold">Your Swapers Dashboard</h1>
         <p className="text-sm text-muted-foreground">
-          Sign in to manage your items, saved finds, and upcoming trade matches.
+          Sign in to manage your items, saved finds, direct matches, and active trades.
         </p>
         <div className="flex justify-center gap-3">
           <Link href="/login?next=/dashboard">
@@ -76,7 +84,7 @@ export default function DashboardPage() {
             Welcome, {profile?.display_name || user?.email?.split("@")[0] || "Swaper"}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Manage your listings, bookmarks, and profile settings.
+            Manage your listings, direct matches, trade negotiations, and bookmarks.
           </p>
         </div>
         <div className="flex items-center gap-2.5">
@@ -105,9 +113,33 @@ export default function DashboardPage() {
           </div>
         </Card>
 
-        <Link href="/dashboard/saved">
+        <Link href="/dashboard/matches">
+          <Card className="p-5 flex items-center gap-4 hover:border-primary/40 transition-colors">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-sage-soft text-primary">
+              <Repeat2 className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">Direct matches</p>
+              <p className="font-heading text-2xl font-bold text-foreground">{matchCount}</p>
+            </div>
+          </Card>
+        </Link>
+
+        <Link href="/dashboard/trades">
           <Card className="p-5 flex items-center gap-4 hover:border-primary/40 transition-colors">
             <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-soft text-accent">
+              <ArrowLeftRight className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">Active trades</p>
+              <p className="font-heading text-2xl font-bold text-foreground">{activeTradesCount}</p>
+            </div>
+          </Card>
+        </Link>
+
+        <Link href="/dashboard/saved">
+          <Card className="p-5 flex items-center gap-4 hover:border-primary/40 transition-colors">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-foreground">
               <Bookmark className="h-5 w-5" />
             </span>
             <div>
@@ -116,32 +148,6 @@ export default function DashboardPage() {
             </div>
           </Card>
         </Link>
-
-        <Card className="p-5 flex items-center gap-4 opacity-85">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-            <Repeat2 className="h-5 w-5" />
-          </span>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <p className="text-xs font-medium text-muted-foreground">Direct matches</p>
-              <Badge variant="outline">Phase 2</Badge>
-            </div>
-            <p className="font-heading text-2xl font-bold text-muted-foreground">—</p>
-          </div>
-        </Card>
-
-        <Card className="p-5 flex items-center gap-4 opacity-85">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-            <Sparkles className="h-5 w-5" />
-          </span>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <p className="text-xs font-medium text-muted-foreground">Swap cycles</p>
-              <Badge variant="outline">Phase 3</Badge>
-            </div>
-            <p className="font-heading text-2xl font-bold text-muted-foreground">—</p>
-          </div>
-        </Card>
       </div>
 
       {error && (
@@ -154,9 +160,14 @@ export default function DashboardPage() {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="font-heading text-xl font-bold text-foreground">My listings</h2>
-          <Link href="/dashboard/saved" className="text-xs font-semibold text-primary hover:underline">
-            View saved items →
-          </Link>
+          <div className="flex items-center gap-4 text-xs font-semibold text-primary">
+            <Link href="/dashboard/matches" className="hover:underline">
+              View matches →
+            </Link>
+            <Link href="/dashboard/trades" className="hover:underline">
+              View trades →
+            </Link>
+          </div>
         </div>
 
         {loading ? (

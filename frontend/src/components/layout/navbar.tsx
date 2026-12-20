@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ArrowLeftRight,
   Bookmark,
   LayoutDashboard,
   LogOut,
@@ -14,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
+import { NotificationBell } from "@/components/layout/notification-bell";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -68,12 +70,39 @@ export function Navbar() {
                 </Link>
               );
             })}
+            {user && (
+              <>
+                <Link
+                  href="/dashboard/matches"
+                  className={cn(
+                    "rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                    pathname.startsWith("/dashboard/matches")
+                      ? "bg-sage-soft text-primary"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  )}
+                >
+                  Matches
+                </Link>
+                <Link
+                  href="/dashboard/trades"
+                  className={cn(
+                    "rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                    pathname.startsWith("/dashboard/trades")
+                      ? "bg-sage-soft text-primary"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  )}
+                >
+                  Trades
+                </Link>
+              </>
+            )}
           </nav>
         </div>
 
-        <div className="hidden md:flex items-center gap-2.5">
+        <div className="hidden md:flex items-center gap-2">
           {user ? (
             <>
+              <NotificationBell />
               <Link href="/dashboard/saved">
                 <Button variant="ghost" size="icon" aria-label="Saved items" title="Saved items">
                   <Bookmark className="h-4.5 w-4.5" />
@@ -163,6 +192,20 @@ export function Navbar() {
                   className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground hover:bg-muted"
                 >
                   <LayoutDashboard className="h-4 w-4" /> Dashboard
+                </Link>
+                <Link
+                  href="/dashboard/matches"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground hover:bg-muted"
+                >
+                  <Repeat2 className="h-4 w-4" /> Direct matches
+                </Link>
+                <Link
+                  href="/dashboard/trades"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground hover:bg-muted"
+                >
+                  <ArrowLeftRight className="h-4 w-4" /> Trades
                 </Link>
                 <Link
                   href="/dashboard/saved"

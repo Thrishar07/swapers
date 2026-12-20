@@ -9,8 +9,8 @@ Swapers is a community-based barter marketplace where people exchange unused bel
 ## Development Status
 
 - [x] **Architecture & System Plan** (Approved)
-- [x] **Phase 1 — Foundation & Core Marketplace** (Current)
-- [ ] **Phase 2 — Direct Barter Matching & Trade Workflow**
+- [x] **Phase 1 — Foundation & Core Marketplace**
+- [x] **Phase 2 — Direct Barter Matching & Trade Workflow** (Current)
 - [ ] **Phase 3 — Multi-Person Barter Cycles (NetworkX)**
 - [ ] **Phase 4 — AI Integration (Vision, Drafts, Embeddings, Valuation)**
 - [ ] **Phase 5 — Real-Time Chat, Trust & Safety, Admin Dashboard**
@@ -85,3 +85,13 @@ Open `http://localhost:3000`.
 - **Profiles:** Private settings editing (name, bio, city, avatar upload, contact preference) with strict schema blocking `role` / `reputation_score` self-promotion, plus public profile pages.
 - **Listings & Discovery:** Create/edit/archive listings, multiple photo uploads directly to Supabase Storage, multiple wanted-item preferences, live marketplace search/filters (category, condition, city, max value, sort), pagination, item details gallery, and bookmarks.
 - **Automated Tests:** Integration suite verifying health, JWT auth rejection, suspended account blocking, RBAC self-promotion prevention, listing CRUD, filters, IDOR protection, bookmarks, and Pydantic validation.
+
+## Phase 2 Implemented Features
+
+- **Database Migration:** `supabase/migrations/002_phase2_matching_trades.sql` adds `direct_matches`, `trades`, `trade_items`, `trade_offers`, `notifications`, RLS policies, and wires the `listings.reserved_by_trade_id` FK.
+- **Direct Barter Matching Engine (`backend/app/matching/`):** Modular pure-Python TF-IDF cosine + lexical coverage similarity, Haversine distance scoring (with city fallback), category/condition/value weights, **geometric-mean mutual score** (penalizes one-sided matches), and human-readable explanations.
+- **Trade Workflow & Concurrency Safety:** Propose swap, counter-offers with turn enforcement, atomic accept & reservation (sorted `SELECT ... FOR UPDATE` on PostgreSQL + conditional `UPDATE ... WHERE status='available' AND reserved_by_trade_id IS NULL`), auto-cancellation of competing trades, reject, withdraw, cancel with reservation release, and two-party handoff completion.
+- **Notifications:** In-app alerts for new high-scoring matches (deduplicated) and trade events, wired into the navbar bell dropdown.
+- **Frontend Pages:** `/dashboard/matches`, `/dashboard/trades`, `/dashboard/trades/[id]`, live `Propose a swap` modal on item detail pages, and live counts on `/dashboard`.
+- **Automated Tests:** 15 passing tests covering unit matching math, full trade lifecycle integration, and multi-threaded concurrent reservation safety (`backend/.venv/bin/pytest -v`).
+

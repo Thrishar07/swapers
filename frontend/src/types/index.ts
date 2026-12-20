@@ -72,3 +72,118 @@ export interface PaginatedResponse<T> {
   limit: number;
   offset: number;
 }
+
+export interface MatchBreakdownSide {
+  score: number;
+  similarity: number;
+  category: number;
+  geo: number;
+  value: number;
+  condition: number;
+}
+
+export interface MatchExplanation {
+  summary?: string;
+  reasons?: string[];
+  distance_km?: number | null;
+  forward_want?: string;
+  reverse_want?: string;
+  breakdown?: {
+    forward: MatchBreakdownSide;
+    reverse: MatchBreakdownSide;
+  };
+}
+
+export interface DirectMatch {
+  id: string;
+  source_listing_id: string;
+  target_listing_id: string;
+  forward_score: number;
+  reverse_score: number;
+  mutual_score: number;
+  explanation: MatchExplanation;
+  computed_at: string;
+  source_listing: Listing;
+  target_listing: Listing;
+}
+
+export interface MatchRecomputeResponse {
+  matches_found: number;
+  notifications_created: number;
+  items: DirectMatch[];
+}
+
+export type TradeStatus =
+  | "pending"
+  | "negotiating"
+  | "accepted"
+  | "confirmed"
+  | "completed"
+  | "cancelled"
+  | "expired";
+
+export interface TradeItem {
+  id: string;
+  listing_id: string;
+  from_user_id: string;
+  to_user_id: string;
+  is_active: boolean;
+  listing: Listing | null;
+}
+
+export interface TradeOffer {
+  id: string;
+  trade_id: string;
+  proposed_by_id: string;
+  proposed_by: ProfilePublic | null;
+  snapshot: {
+    offered?: { id: string; title: string; city?: string }[];
+    requested?: { id: string; title: string; city?: string }[];
+    meetup_location?: string | null;
+    meetup_at?: string | null;
+  };
+  message: string;
+  status: "open" | "accepted" | "rejected" | "superseded";
+  created_at: string;
+}
+
+export interface Trade {
+  id: string;
+  trade_type: "direct" | "cycle";
+  cycle_id: string | null;
+  initiator_id: string;
+  responder_id: string | null;
+  initiator: ProfilePublic | null;
+  responder: ProfilePublic | null;
+  status: TradeStatus;
+  current_turn_user_id: string | null;
+  initiator_confirmed_handoff: boolean;
+  responder_confirmed_handoff: boolean;
+  meetup_location: string | null;
+  meetup_at: string | null;
+  expires_at: string | null;
+  items: TradeItem[];
+  offers: TradeOffer[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AppNotification {
+  id: string;
+  user_id: string;
+  type: "match" | "cycle_invite" | "trade_update" | "message" | "moderation";
+  title: string;
+  body: string;
+  link_url: string | null;
+  metadata: Record<string, unknown>;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface NotificationListResponse {
+  items: AppNotification[];
+  total: number;
+  unread_count: number;
+  limit: number;
+  offset: number;
+}

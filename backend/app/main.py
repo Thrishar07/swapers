@@ -29,8 +29,8 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title=settings.app_name,
-        version="0.1.0",
-        description="AI-powered community barter marketplace API — Phase 1 Foundation & Core Marketplace",
+        version="0.2.0",
+        description="AI-powered community barter marketplace API — Phase 2 Direct Matching & Trade Workflow",
         lifespan=lifespan,
     )
 
