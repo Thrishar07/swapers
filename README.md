@@ -69,10 +69,4 @@ Open `http://localhost:3000`. Note: Next.js automatically proxies `/api/v1/*` to
 
 ---
 
-## Resume-Ready Project Description
 
-> **Swapers — AI-Powered Barter Marketplace** | *Next.js, TypeScript, Tailwind CSS, FastAPI, Python, NetworkX, PostgreSQL, Supabase, Gemini API*
-> - Architected a cash-free full-stack barter marketplace supporting both 1-to-1 mutual swaps and **graph-based 3–5 participant barter cycles** (`A → B → C → A`) using **NetworkX** directed graphs, top-K edge pruning, canonical SHA-256 cycle deduplication, and multi-factor fairness ranking.
-> - Engineered a concurrency-safe trade & reservation engine combining **deadlock-free sorted row locking (`SELECT ... FOR UPDATE`)** and conditional atomic updates inside transactions, automatically cancelling competing proposals and preventing double-booking (verified with multi-threaded concurrency tests).
-> - Integrated a provider-agnostic **AI assistant** (Gemini API with offline heuristic & concept-expansion fallback) for listing drafting, photo identification, indicative valuation ranges, and semantic similarity wired into both direct and multi-person matching.
-> - Built real-time 1:1, trade, and group cycle messaging, ratings/reviews, blocking/reporting, notification center, JWT (`HS256`/`JWKS`) auth, RLS-scoped Supabase Storage, and an **RBAC-protected admin moderation dashboard**.
